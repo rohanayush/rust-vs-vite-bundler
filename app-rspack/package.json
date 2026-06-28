@@ -1,0 +1,20 @@
+{
+  "name": "app-rspack",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "rsbuild dev",
+    "build": "rsbuild build",
+    "preview": "rsbuild preview"
+  },
+  "dependencies": {
+    "lodash-es": "^4.17.21",
+    "three": "^0.171.0",
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@rsbuild/core": "^1.1.13",
+    "@rsbuild/plugin-vue": "^1.0.5"
+  }
+}

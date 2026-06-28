@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Medium post — paste-ready</title>
+<style>
+  body {
+    max-width: 720px;
+    margin: 40px auto;
+    padding: 0 20px 80px;
+    font: 18px/1.6 Georgia, 'Times New Roman', serif;
+    color: #242424;
+  }
+  .howto {
+    font-family: -apple-system, Segoe UI, Roboto, sans-serif;
+    font-size: 14px;
+    background: #fffbe6;
+    border: 1px solid #ffe58f;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-bottom: 32px;
+    color: #614700;
+  }
+  h1 { font-size: 2.1rem; line-height: 1.2; margin: 0.4em 0 0.2em; }
+  h2 { font-size: 1.5rem; margin: 1.8em 0 0.4em; }
+  .subtitle { font-size: 1.25rem; color: #6b6b6b; font-style: italic; margin: 0 0 1.2em; }
+  img.hero { width: 100%; border-radius: 4px; }
+  figcaption, .credit { font-size: 0.8rem; color: #8b8b8b; font-family: sans-serif; }
+  blockquote {
+    border-left: 3px solid #242424;
+    margin: 1.2em 0;
+    padding-left: 1em;
+    font-style: italic;
+  }
+  pre {
+    background: #f6f8fa;
+    border-radius: 6px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    font: 14px/1.45 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+    color: #1a1a1a;
+  }
+  code { font-family: 'SFMono-Regular', Consolas, monospace; font-size: 0.92em; background: #f0f0f0; padding: 1px 4px; border-radius: 3px; }
+  pre code { background: none; padding: 0; }
+  hr { border: none; border-top: 1px solid #e0e0e0; margin: 2.4em 0; }
+  a { color: #1a8917; }
+</style>
+</head>
+<body>
+
+<div class="howto">
+  <strong>How to use this file:</strong> Open it in your browser (double-click) → press
+  <strong>Ctrl/Cmd&nbsp;+&nbsp;A</strong> to select everything below this box → <strong>Ctrl/Cmd&nbsp;+&nbsp;C</strong>
+  → open a new Medium story and <strong>paste</strong>. Headings, bold, quotes, lists, code, and the image
+  come through formatted. (Tip: for a true full-bleed cover, re-add the top image via Medium's
+  <em>+ → image</em> button, which has built-in Unsplash search.) Then delete this yellow box.
+</div>
+
+<img class="hero" src="https://images.unsplash.com/photo-1741096931391-54a1717b44e0?auto=format&fit=crop&w=1600&q=80" alt="Long-exposure light trails streaking through the dark — speed you can see, but going where?" />
+<p class="credit">Photo by <a href="https://unsplash.com/@litvinov">Egor Litvinov</a> on <a href="https://unsplash.com/photos/nighttime-traffic-light-trails-captured-with-long-exposure-6-QINjM3DSM">Unsplash</a> — free to use under the Unsplash License.</p>
+
+<h1>I Built the Same App Twice to Race a Rust Bundler — Here's the Twist I Didn't See Coming</h1>
+<p class="subtitle">What I thought was a build-speed experiment turned into a lesson about who "fast" is actually for.</p>
+
+<hr />
+
+<p>It started with a small itch.</p>
+
+<p>Every frontend dev throws around the word <strong>"bundling"</strong> — Webpack this, Vite that, "just run the build." But I realized I couldn't explain, in plain words, what <em>actually</em> happens when my pile of <code>.vue</code> files becomes something a browser can run. And lately the internet has been loud about a new generation of <strong>Rust-based bundlers</strong> promising to be brutally fast.</p>
+
+<p>So I did the only thing that ever really teaches me anything: I built it. Twice.</p>
+
+<p>This is the story of that experiment — and the three plot twists that flipped what I thought I was measuring.</p>
+
+<hr />
+
+<h2>The setup: one app, two engines</h2>
+
+<p>The rule I gave myself was simple, almost stubborn:</p>
+
+<blockquote><strong>Same source code. Same framework. Change <em>only</em> the bundler.</strong></blockquote>
+
+<p>If the two apps differed in any other way, I'd be comparing noise. So I scaffolded <strong>two identical Vue apps</strong> in one folder:</p>
+
+<ul>
+  <li><strong><code>app-vite</code></strong> — built by <strong>Vite</strong> (which uses esbuild, written in Go, plus Rollup, written in JavaScript)</li>
+  <li><strong><code>app-rspack</code></strong> — built by <strong>Rsbuild</strong>, the app-level toolchain powered by <strong>Rspack</strong>, a bundler written in <strong>Rust</strong></li>
+</ul>
+
+<p>The <code>src/</code> folders were <em>byte-for-byte identical</em>. The only differences were the config files and <code>package.json</code>. (Quick aside on why Vue and not Angular: Angular is welded to its own builder and won't let you swap the bundler underneath it cleanly. Vue and React are bundler-agnostic — exactly what a fair fight needs.)</p>
+
+<p>First, I made sure I actually understood the thing I was racing. A bundler, stripped to its essence, does five jobs:</p>
+
+<ol>
+  <li><strong>Resolves the module graph</strong> — starts at <code>main.js</code>, follows every <code>import</code>, maps every file the app touches (including the ones hiding in <code>node_modules</code>).</li>
+  <li><strong>Transforms</strong> — compiles <code>.vue</code> files into JavaScript, strips TypeScript, down-levels modern syntax.</li>
+  <li><strong>Bundles &amp; splits</strong> — concatenates hundreds of modules into a handful of <code>.js</code> chunks instead of hundreds of network requests.</li>
+  <li><strong>Optimizes</strong> — tree-shakes unused code, minifies, content-hashes filenames for caching.</li>
+  <li><strong>Emits</strong> — spits out a <code>dist/</code> folder of static files any server can host.</li>
+</ol>
+
+<p>"A bundled app" is just <em>your many readable source files, compiled and squeezed into a few cache-friendly files the browser can load fast.</em> That's it. That's the magic.</p>
+
+<p>Now — which engine does it faster?</p>
+
+<hr />
+
+<h2>Round 1: the Rust bundler wins, and it isn't close</h2>
+
+<p>I wrote a tiny benchmark script that wipes every cache and times a cold production build, five times each, and averages. No cherry-picking a lucky run.</p>
+
+<p>For the first version — a toy app, just a counter and a debounced filter — here's what came back:</p>
+
+<pre><code>Bundler                 |  Avg cold build
+------------------------+-----------------
+Vite (Rollup/esbuild)   |  2,984 ms
+Rspack (Rust)           |  1,276 ms   &larr; 2.3&times; faster</code></pre>
+
+<p><strong>2.3× faster.</strong> The Rust bundler didn't just win — it won calmly, with almost no variance between runs.</p>
+
+<p>I sat back, satisfied. Rust is fast. Headline confirmed. Article basically writes itself.</p>
+
+<p>And then I opened both apps in the browser, side by side, to admire my work.</p>
+
+<hr />
+
+<h2>Twist #1: the two apps were completely, perfectly… identical</h2>
+
+<p>Of course they were.</p>
+
+<p>I stared at two browser windows showing the <em>exact same counter</em>, behaving the <em>exact same way</em>, and the obvious truth landed on me like a bucket of water:</p>
+
+<blockquote><strong>The bundler changes nothing about what the user sees.</strong></blockquote>
+
+<p>Same pixels. Same clicks. Same everything. If I'd shipped either one to a user, they could never tell which bundler built it. The 2.3× speedup I was so proud of lived entirely in <strong>my terminal</strong> — in <em>my</em> build time — not in anyone's browser.</p>
+
+<p>That reframed the whole experiment. The difference between these two apps wasn't visible in the <em>app</em> at all. It was visible in exactly two places:</p>
+
+<ul>
+  <li><strong>The terminal</strong> (build speed)</li>
+  <li><strong>The Network tab</strong> (how the code is chopped into files)</li>
+</ul>
+
+<p>So I went looking in the Network tab. And to see anything interesting there, I needed to make the app <em>heavy</em> — like a real one.</p>
+
+<hr />
+
+<h2>Twist #2: I added three.js, and the "tie" broke open</h2>
+
+<p>Real apps don't stay toys. They pick up a charting library, a map, a date picker, a 3D engine — and suddenly your bundle isn't 60 kB, it's half a megabyte.</p>
+
+<p>So I added the heaviest realistic dependency I could justify: <strong>three.js</strong> (~600 kB), and used it to render live <strong>3D bar charts</strong> fed by the <strong>Open-Meteo</strong> weather API (free, no API key, loads of data). Six charts, spinning in WebGL.</p>
+
+<p>I rebuilt. The total bundle size? Basically a <strong>tie</strong> — three.js dominates the bytes no matter who bundles it (~146 kB gzipped either way). The bundler can't shrink a 600 kB dependency.</p>
+
+<p>But the <em>shape</em> of the output? Wildly different — and <strong>this</strong> is where it got interesting:</p>
+
+<p><strong>Vite</strong> packed everything into <strong>one 536 kB chunk</strong> and literally printed a warning:</p>
+
+<pre><code>(!) Some chunks are larger than 500 kB after minification.</code></pre>
+
+<p><strong>Rspack</strong> quietly split three.js into <strong>its own separate, content-hashed file</strong>, leaving my app code in a tiny chunk of its own.</p>
+
+<p>Why does that matter? <strong>Caching.</strong> With Vite's single blob, if I change one line of my app, returning visitors re-download the <em>entire</em> 536 kB — three.js and all. With Rspack's split, they re-download only the tiny app chunk; the giant three.js file stays cached in their browser from last time.</p>
+
+<p>Two bundlers, same input, same total size — but a meaningfully different experience for a returning user, purely from <strong>default chunking strategy</strong>.</p>
+
+<p>The Network tab had finally given me my difference. And I got greedy.</p>
+
+<hr />
+
+<h2>Twist #3: 21 charts, and a wall called "WebGL context limit"</h2>
+
+<p>Six charts felt thin. I wanted a <em>dashboard</em>. So I decided to add <strong>15 more charts</strong> — pulling from four totally different keyless APIs to make it feel like a real product:</p>
+
+<ul>
+  <li><strong>Open-Meteo Forecast</strong> — temperature, humidity, wind, pressure… (6)</li>
+  <li><strong>Open-Meteo Air Quality</strong> — PM2.5, ozone, CO, NO₂, UV index… (8)</li>
+  <li><strong>Open-Meteo Marine</strong> — wave height, swell, wave period (3)</li>
+  <li><strong>Frankfurter</strong> — 120 days of EUR→USD/GBP/JPY exchange rates (3)</li>
+  <li><strong>USGS</strong> — the magnitude of every earthquake on Earth in the last 24 hours (1)</li>
+</ul>
+
+<p><strong>21 live charts.</strong> I also wanted hover-to-read-the-value tooltips, and a minimal look — transparent canvas, no borders, charts that just <em>blend into the page</em>.</p>
+
+<p>And then I hit a wall I'd never thought about.</p>
+
+<blockquote><strong>A browser only allows about 16 live WebGL contexts at once.</strong></blockquote>
+
+<p>My naive design — one renderer per chart — meant <strong>21 WebGL contexts</strong>. Past the 16th, the browser silently kills the oldest ones, and charts start going <strong>blank</strong>. My beautiful dashboard was eating itself.</p>
+
+<p>This is the kind of problem that <em>only</em> appears when an app gets real. The fix was an architectural one straight out of the three.js playbook: <strong>a single shared renderer</strong> that draws all 21 charts into one canvas, slicing it into rectangles with the <em>scissor/viewport</em> technique. One context. Unlimited charts.</p>
+
+<p>It worked. Twenty-one charts, one WebGL context, smooth hover tooltips, blending quietly into the background. (And yes — I re-ran the benchmark. Even with all that weight, Rspack still built <strong>~2.8× faster</strong> than Vite, rock-steady run to run.)</p>
+
+<p>But by now the <em>real</em> question had fully formed in my head, and it wasn't about bundlers anymore.</p>
+
+<hr />
+
+<h2>The realization: "faster" was three different words wearing one coat</h2>
+
+<p>I'd been chasing "faster" for the whole experiment. And somewhere around chart #19, I realized I'd been conflating three completely separate things:</p>
+
+<pre><code>When I say "faster," I mean…          |  Does the Rust bundler help?
+--------------------------------------+------------------------------------
+My builds / CI / deploys              |  YES  — ~2.8&times;
+My dev loop (server start + reload)   |  YES  — modest now, more as it grows
+My users' load time &amp; runtime        |  NO   — basically identical</code></pre>
+
+<p>That last row is the one that humbles you. The Rust bundler made <em>my</em> life faster — faster builds, snappier dev. But it shipped the <strong>same bytes</strong>, running the <strong>same JavaScript</strong>, at the <strong>same runtime speed</strong>, to the <strong>same users</strong>.</p>
+
+<blockquote>The bundler decides how fast <em>I</em> build. My <strong>architecture</strong> decides how fast <em>users</em> load.</blockquote>
+
+<p>Which left one honest question hanging: if the bundler can't make the app faster for users… <strong>what can?</strong></p>
+
+<hr />
+
+<h2>So how <em>do</em> you make it fast for the user?</h2>
+
+<p>Here's the good news: a <em>lot</em>. The app's user-facing speed was never fixed — I just hadn't touched the levers that control it. Ranked by impact for my app:</p>
+
+<ol>
+  <li><strong>Lazy-load the heavy stuff</strong> ← the big one</li>
+  <li><strong>Don't ship what you don't need</strong> — if I only needed 2D charts, swapping three.js (~600 kB) for a ~30 kB library deletes the problem entirely</li>
+  <li><strong>Compress</strong> (Brotli) and <strong>cache</strong> aggressively (hashed chunks + a CDN)</li>
+  <li><strong>Render strategy</strong> — SSR/SSG for a faster first paint</li>
+</ol>
+
+<p>So I did #1, live, to prove it.</p>
+
+<p>The insight: <strong>three.js is only needed when someone opens the charts tab.</strong> Why force the counter page to download 600 kB of 3D engine it may never use? In Vue, the fix is almost insultingly small:</p>
+
+<pre><code>// Before: three.js is welded into the main bundle
+import Charts from './components/Charts.vue'
+
+// After: three.js loads ONLY when the charts tab is opened
+const Charts = defineAsyncComponent(() => import('./components/Charts.vue'))</code></pre>
+
+<p>That single <code>import()</code> tells the bundler: <em>split this into its own chunk and fetch it on demand.</em> I rebuilt and checked the initial download:</p>
+
+<pre><code>                      |  Initial JS (gzipped)
+----------------------+----------------------
+Before lazy-loading   |  146.7 kB
+After  lazy-loading   |   28.4 kB   &larr; ~5&times; smaller</code></pre>
+
+<p><strong>~5× less JavaScript before the user can interact.</strong> The 120 kB of three.js now downloads only for visitors who actually open the dashboard.</p>
+
+<p>And the punchline that ties the whole story together? <strong>Both bundlers split it identically.</strong> Because this wasn't a bundler feature — it was <em>my code's</em> <code>import()</code>. The bundler choice never changed. My architecture did.</p>
+
+<hr />
+
+<h2>What I actually walked away with</h2>
+
+<p>I started this wanting to know "which bundler is faster." I ended it understanding that I'd been asking a question with three different answers:</p>
+
+<ul>
+  <li><strong>Rust bundlers are genuinely, measurably faster to build with</strong> — ~2.3–2.8× here, and the gap only widens on big codebases and CI. If your team deploys constantly, that's real time and real money.</li>
+  <li><strong>But a faster bundler does not make a faster app.</strong> Same bytes, same runtime, same user experience. Build speed and user speed are different sports.</li>
+  <li><strong>User speed is yours to control</strong> — through code-splitting, lighter dependencies, compression, caching, and render strategy. One <code>import()</code> cut my initial load 5×.</li>
+</ul>
+
+<p>Two identical apps. One Rust bundler. Half a megabyte of charts. A WebGL wall. And the quiet lesson underneath all of it:</p>
+
+<blockquote><strong>Tools make <em>you</em> fast. Architecture makes your <em>users</em> fast. Don't confuse the two.</strong></blockquote>
+
+<p>If you take one thing from this: next time something feels slow for your users, don't go shopping for a new bundler. Open the Network tab, find the heaviest thing loading before first interaction, and ask — <em>does this need to load right now?</em></p>
+
+<p>Usually, it doesn't.</p>
+
+<hr />
+
+<p><em>Both apps — the Vite build, the Rspack build, the 21-chart dashboard, and the benchmark script — live in a single folder. Same source, two engines, and a README documenting every number above. Go build it twice. It's the only thing that ever really teaches me anything.</em></p>
+
+</body>
+</html>

@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Medium post (short) — paste-ready</title>
+<style>
+  body {
+    max-width: 720px;
+    margin: 40px auto;
+    padding: 0 20px 80px;
+    font: 18px/1.6 Georgia, 'Times New Roman', serif;
+    color: #242424;
+  }
+  .howto {
+    font-family: -apple-system, Segoe UI, Roboto, sans-serif;
+    font-size: 14px;
+    background: #fffbe6;
+    border: 1px solid #ffe58f;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin-bottom: 32px;
+    color: #614700;
+  }
+  h1 { font-size: 2.1rem; line-height: 1.2; margin: 0.4em 0 0.3em; }
+  h3 { font-size: 1.25rem; margin: 1.6em 0 0.4em; font-family: -apple-system, Segoe UI, Roboto, sans-serif; }
+  img.hero { width: 100%; border-radius: 4px; }
+  .credit { font-size: 0.8rem; color: #8b8b8b; font-family: sans-serif; }
+  pre {
+    background: #f6f8fa;
+    border-radius: 6px;
+    padding: 14px 16px;
+    overflow-x: auto;
+    font: 14px/1.5 'SFMono-Regular', Consolas, 'Liberation Mono', monospace;
+    color: #1a1a1a;
+  }
+  code { font-family: 'SFMono-Regular', Consolas, monospace; font-size: 0.92em; background: #f0f0f0; padding: 1px 4px; border-radius: 3px; }
+  pre code { background: none; padding: 0; }
+  hr { border: none; border-top: 1px solid #e0e0e0; margin: 2em 0; }
+  a { color: #1a8917; }
+</style>
+</head>
+<body>
+
+<div class="howto">
+  <strong>How to use:</strong> open this file in your browser → <strong>Ctrl/Cmd&nbsp;+&nbsp;A</strong> →
+  <strong>Ctrl/Cmd&nbsp;+&nbsp;C</strong> → paste into a new Medium story. Then delete this yellow box.
+  For a full-bleed cover, re-add the top image via Medium's <em>+ → image</em> (Unsplash search built in).
+</div>
+
+<img class="hero" src="https://images.unsplash.com/photo-1741096931391-54a1717b44e0?auto=format&fit=crop&w=1600&q=80" alt="Light trails — speed you can see, but going where?" />
+<p class="credit">Photo by <a href="https://unsplash.com/@litvinov">Egor Litvinov</a> on <a href="https://unsplash.com/photos/nighttime-traffic-light-trails-captured-with-long-exposure-6-QINjM3DSM">Unsplash</a>.</p>
+
+<h1>Does a Rust Bundler Make Your App Faster? I Built the Same App Twice to Find Out.</h1>
+
+<p><strong>My belief:</strong> a Rust bundler (Rspack) should beat Vite. <strong>So I tested it</strong> — same Vue app, built two ways, then grown into a real product. Here are the straight results.</p>
+
+<hr />
+
+<h3>What I did</h3>
+<ul>
+  <li><strong>Two identical Vue apps</strong>, byte-for-byte same <code>src/</code>. One built by <strong>Vite</strong> (Rollup/esbuild), one by <strong>Rspack</strong> (Rust).</li>
+  <li>Grew it into a real app: <strong>three.js + 21 live 3D charts</strong> from 4 free no-key APIs (Open-Meteo, Frankfurter, USGS).</li>
+  <li>Measured <strong>cold build time</strong> (5 runs, averaged) and <strong>bundle output</strong>.</li>
+</ul>
+
+<hr />
+
+<h3>Result 1 — Build speed (21-chart app, avg of 5 cold builds)</h3>
+<pre><code>Vite (Rollup/esbuild)   4,149 ms
+Rspack (Rust)           1,474 ms   &larr; 2.8&times; faster</code></pre>
+
+<hr />
+
+<h3>Result 2 — Bundle output (same app, same code)</h3>
+
+<p><strong>Vite — one chunk:</strong></p>
+<pre><code>index.css       1.48 kB   gzip   0.68 kB
+index.js      541.85 kB   gzip 146.73 kB   (!) "&gt;500 kB" warning</code></pre>
+
+<p><strong>Rspack — auto-split into cacheable files:</strong></p>
+<pre><code>index.css       1.6 kB    gzip   0.75 kB
+index.js       10.9 kB    gzip   4.6  kB   &larr; app code
+lib-vue.js     60.7 kB    gzip  23.6  kB   &larr; Vue
+602.js        488.4 kB    gzip 120.6  kB   &larr; three.js (own file)
+Total         562.1 kB    gzip 149.9  kB</code></pre>
+
+<p>Same total size (~150 kB gzip — three.js dominates either way). Different <strong>shape</strong>: Rspack isolates three.js, so a code change only re-downloads the 4.6 kB app chunk.</p>
+
+<hr />
+
+<h3>Result 3 — Making it fast for <em>users</em> (one line of code)</h3>
+
+<p>three.js loads only when you open the charts tab:</p>
+<pre><code>const Charts = defineAsyncComponent(() =&gt; import('./components/Charts.vue'))</code></pre>
+
+<pre><code>Initial JS (gzip)   before 146.7 kB  &rarr;  after 28.4 kB   (~5&times; smaller)</code></pre>
+
+<p>Both bundlers split it identically — because this is <em>my code</em>, not the bundler.</p>
+
+<hr />
+
+<h3>The takeaway</h3>
+<pre><code>Faster builds / CI      YES  Rspack ~2.8&times;
+Smaller bundle          NO   tie (your deps decide, not the bundler)
+Faster for users        NO   identical — until I lazy-loaded (5&times; less JS)</code></pre>
+
+<p><strong>The bundler makes <em>you</em> fast. Your architecture makes <em>users</em> fast.</strong></p>
+
+<hr />
+
+<p><em>Two apps, one Rust bundler, 21 charts, full benchmark — all in one repo.</em></p>
+
+</body>
+</html>
