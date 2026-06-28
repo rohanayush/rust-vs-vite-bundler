@@ -57,6 +57,16 @@
 
 <hr />
 
+<h3>30-second context</h3>
+<ul>
+  <li><strong>Bundler</strong> — a tool that turns your many source files (components, <code>import</code>s, libraries) into a few optimized files a browser can load fast.</li>
+  <li><strong>The Vue app</strong> — a small dashboard: a counter, a debounced user-filter, and a <em>3D Charts</em> tab with <strong>21 live WebGL charts</strong> (three.js) pulled from free APIs.</li>
+  <li><strong>Vite</strong> — created by Evan You (Vue's creator) in 2020; uses esbuild (Go) + Rollup. Today's default build tool for Vue/React.</li>
+  <li><strong>Rspack</strong> — built by ByteDance and open-sourced in 2023; a <strong>Rust</strong> rewrite of webpack, made for speed. (I drove it via <strong>Rsbuild</strong>, its app-level toolchain — the Rust answer to Vite.)</li>
+</ul>
+
+<hr />
+
 <h3>What I did</h3>
 <ul>
   <li><strong>Two identical Vue apps</strong>, byte-for-byte same <code>src/</code>. One built by <strong>Vite</strong> (Rollup/esbuild), one by <strong>Rspack</strong> (Rust).</li>
@@ -109,7 +119,27 @@ Faster for users        NO   identical — until I lazy-loaded (5&times; less JS
 
 <hr />
 
-<p><em>Two apps, one Rust bundler, 21 charts, full benchmark — all in one repo.</em></p>
+<h3>Bottom line</h3>
+
+<p><strong>Bundle size stays the same → your users get the exact same experience.</strong> What changes is <em>your</em> side: <strong>development and build times drop significantly</strong> (~2.8× here, and more on big codebases + CI).</p>
+
+<p>So:</p>
+<ul>
+  <li><strong>Want faster builds &amp; CI?</strong> Switch to a Rust bundler — Rspack / Rsbuild.</li>
+  <li><strong>Want a faster app for users?</strong> The bundler won't do it. Instead:
+    <ol>
+      <li><strong>Lazy-load</strong> heavy code (<code>import()</code>) — cut my initial JS ~5×.</li>
+      <li><strong>Drop what you don't need</strong> — lighter libraries over heavy ones.</li>
+      <li><strong>Compress (Brotli) + cache</strong> with hashed chunks on a CDN.</li>
+      <li><strong>Render strategy</strong> — SSR/SSG for a faster first paint.</li>
+    </ol>
+  </li>
+</ul>
+
+<hr />
+
+<p><em>Both apps, the benchmark, and the 21-chart dashboard live here:</em><br />
+<strong><a href="https://github.com/rohanayush/rust-vs-vite-bundler">github.com/rohanayush/rust-vs-vite-bundler</a></strong></p>
 
 </body>
 </html>

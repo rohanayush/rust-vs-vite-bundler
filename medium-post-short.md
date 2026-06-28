@@ -8,6 +8,15 @@
 
 ---
 
+### 30-second context
+
+- **Bundler** — a tool that turns your many source files (components, `import`s, libraries) into a few optimized files a browser can load fast.
+- **The Vue app** — a small dashboard: a counter, a debounced user-filter, and a *3D Charts* tab with **21 live WebGL charts** (three.js) pulled from free APIs.
+- **Vite** — created by Evan You (Vue's creator) in 2020; uses esbuild (Go) + Rollup. Today's default build tool for Vue/React.
+- **Rspack** — built by ByteDance and open-sourced in 2023; a **Rust** rewrite of webpack, made for speed. (I drove it via **Rsbuild**, its app-level toolchain — the Rust answer to Vite.)
+
+---
+
 ### What I did
 
 - **Two identical Vue apps**, byte-for-byte same `src/`. One built by **Vite** (Rollup/esbuild), one by **Rspack** (Rust).
@@ -74,4 +83,20 @@ Faster for users        ❌  identical — until I lazy-loaded (5× less JS)
 
 ---
 
-*Two apps, one Rust bundler, 21 charts, full benchmark — all in one repo.*
+### Bottom line
+
+**Bundle size stays the same → your users get the exact same experience.** What changes is *your* side: **development and build times drop significantly** (~2.8× here, and more on big codebases + CI).
+
+So:
+
+- **Want faster builds & CI?** Switch to a Rust bundler — Rspack / Rsbuild.
+- **Want a faster app for users?** The bundler won't do it. Instead:
+  1. **Lazy-load** heavy code (`import()`) — cut my initial JS ~5×.
+  2. **Drop what you don't need** — lighter libraries over heavy ones.
+  3. **Compress (Brotli) + cache** with hashed chunks on a CDN.
+  4. **Render strategy** — SSR/SSG for a faster first paint.
+
+---
+
+*Both apps, the benchmark, and the 21-chart dashboard live here:*
+**[github.com/rohanayush/rust-vs-vite-bundler](https://github.com/rohanayush/rust-vs-vite-bundler)**
