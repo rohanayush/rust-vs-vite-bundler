@@ -22,7 +22,8 @@
     margin-bottom: 32px;
     color: #614700;
   }
-  h1 { font-size: 2.1rem; line-height: 1.2; margin: 0.4em 0 0.3em; }
+  h1 { font-size: 2.1rem; line-height: 1.2; margin: 0.4em 0 0.2em; }
+  .subtitle { font-size: 1.25rem; color: #6b6b6b; font-style: italic; margin: 0 0 1.2em; }
   h3 { font-size: 1.25rem; margin: 1.6em 0 0.4em; font-family: -apple-system, Segoe UI, Roboto, sans-serif; }
   img.hero { width: 100%; border-radius: 4px; }
   .credit { font-size: 0.8rem; color: #8b8b8b; font-family: sans-serif; }
@@ -48,10 +49,11 @@
   For a full-bleed cover, re-add the top image via Medium's <em>+ → image</em> (Unsplash search built in).
 </div>
 
+<h1>I Built the Same App Twice to Race a Rust Bundler — Here's the Twist I Didn't See Coming</h1>
+<p class="subtitle">What I thought was a build-speed experiment turned into a lesson about who "fast" is actually for.</p>
+
 <img class="hero" src="https://images.unsplash.com/photo-1741096931391-54a1717b44e0?auto=format&fit=crop&w=1600&q=80" alt="Light trails — speed you can see, but going where?" />
 <p class="credit">Photo by <a href="https://unsplash.com/@litvinov">Egor Litvinov</a> on <a href="https://unsplash.com/photos/nighttime-traffic-light-trails-captured-with-long-exposure-6-QINjM3DSM">Unsplash</a>.</p>
-
-<h1>Does a Rust Bundler Make Your App Faster? I Built the Same App Twice to Find Out.</h1>
 
 <p><strong>My belief:</strong> a Rust bundler (Rspack) should beat Vite. <strong>So I tested it</strong> — same Vue app, built two ways, then grown into a real product. Here are the straight results.</p>
 
@@ -135,6 +137,23 @@ Faster for users        NO   identical — until I lazy-loaded (5&times; less JS
     </ol>
   </li>
 </ul>
+
+<hr />
+
+<h3>Run it yourself</h3>
+<pre><code>git clone https://github.com/rohanayush/rust-vs-vite-bundler
+cd rust-vs-vite-bundler
+
+# install both apps
+cd app-vite   &amp;&amp; npm install &amp;&amp; cd ..
+cd app-rspack &amp;&amp; npm install &amp;&amp; cd ..
+
+# benchmark both bundlers (cold builds, averaged over 4 runs)
+node bench.mjs 4
+
+# or run either app and compare in the browser
+cd app-vite   &amp;&amp; npm run dev     # Vite
+cd app-rspack &amp;&amp; npm run dev     # Rspack</code></pre>
 
 <hr />
 

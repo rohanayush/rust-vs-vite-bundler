@@ -1,8 +1,10 @@
+# I Built the Same App Twice to Race a Rust Bundler — Here's the Twist I Didn't See Coming
+
+*What I thought was a build-speed experiment turned into a lesson about who "fast" is actually for.*
+
 ![Light trails — speed you can see, but going where?](https://images.unsplash.com/photo-1741096931391-54a1717b44e0?auto=format&fit=crop&w=1600&q=80)
 
 <sub>Photo by [Egor Litvinov](https://unsplash.com/@litvinov) on [Unsplash](https://unsplash.com/photos/nighttime-traffic-light-trails-captured-with-long-exposure-6-QINjM3DSM).</sub>
-
-# Does a Rust Bundler Make Your App Faster? I Built the Same App Twice to Find Out.
 
 **My belief:** a Rust bundler (Rspack) should beat Vite. **So I tested it** — same Vue app, built two ways, then grown into a real product. Here are the straight results.
 
@@ -95,6 +97,26 @@ So:
   2. **Drop what you don't need** — lighter libraries over heavy ones.
   3. **Compress (Brotli) + cache** with hashed chunks on a CDN.
   4. **Render strategy** — SSR/SSG for a faster first paint.
+
+---
+
+### Run it yourself
+
+```bash
+git clone https://github.com/rohanayush/rust-vs-vite-bundler
+cd rust-vs-vite-bundler
+
+# install both apps
+cd app-vite   && npm install && cd ..
+cd app-rspack && npm install && cd ..
+
+# benchmark both bundlers (cold builds, averaged over 4 runs)
+node bench.mjs 4
+
+# or run either app and compare in the browser
+cd app-vite   && npm run dev     # Vite
+cd app-rspack && npm run dev     # Rspack
+```
 
 ---
 
